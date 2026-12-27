@@ -1,0 +1,505 @@
+/* Değişkenler tek yerde tutulur; renk ya da ölçü buradan değişince her yer güncellenir. --H kitap yüksekliği (vh ve vw’nin küçüğü, her ekrana sığsın), --cy rafın dikey merkezi. */
+/* Renkler sıcak kahve (kütüphane) tonlarındadır. */
+:root {
+  --paper: #24160e;
+  --sheet: #2f1e14;
+  --ink: #f3e6d0;
+  --muted: #bfa78a;
+  --c: #e9c58a;
+  --H: min(47vh,33vw);
+  --cy: 41%;
+  box-sizing: border-box;
+  color-scheme: dark;
+}
+
+/* box-sizing: padding ve border genişliğe dahil olsun. margin: tarayıcının varsayılan boşlukları sıfırlanır. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* Tek ekranlık sahne: sayfa tam yükseklikte ve kaydırma çubuğu yok. */
+html,body {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Genel yazı tipi ve renk. user-select: none, sürüklerken metnin seçilmesini önler. */
+/* Katmanlar üstten alta: lamba ışığı, kenar karartması, rafları yumuşatan örtü, raf tahtaları, kitap sırtları. */
+body {
+  color: var(--ink);
+  font: 500 14px "Inter Tight",system-ui,sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--paper);
+  background-image: radial-gradient(60% 55% at 50% 38%,rgba(255,190,110,.24),transparent 70%),
+  radial-gradient(130% 100% at 50% 45%,transparent 35%,rgba(10,5,2,.8)),
+  linear-gradient(rgba(36,22,14,.72),rgba(36,22,14,.72)),
+  repeating-linear-gradient(180deg,transparent 0 calc(25vh - 14px),#8a5a34 0 calc(25vh - 11px),#4a2d19 0 calc(25vh - 3px),#140b06 0 25vh),
+  repeating-linear-gradient(90deg,#6b3a26 0 18px,#1c100a 0 20px,#8a6236 0 33px,#1c100a 0 35px,#3f4a32 0 61px,#1c100a 0 63px,#7a2f25 0 74px,#1c100a 0 77px,#a07a4a 0 101px,#1c100a 0 103px,#35261c 0 131px,#1c100a 0 137px);
+}
+
+/* Sık kullanılan position: fixed için kısa yardımcı sınıf. */
+.f {
+  position: fixed;
+}
+
+/* Küçük, aralıklı etiket yazısı; vurgu rengiyle. */
+.lbl {
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: .14em;
+  color: var(--c);
+}
+
+/* Üst bar: solda ad, sağda bilgi (space-between). safe-area, telefon çentiğinin altında kalmayı önler. */
+header {
+  inset: 0 0 auto;
+  height: 76px;
+  padding: env(safe-area-inset-top,0) 36px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 20;
+}
+
+/* Üst bardaki parçaları yan yana dizer, dikeyde ortalar. */
+header div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+/* İki yazı arasındaki ince ayraç çizgisi. */
+header i {
+  width: 40px;
+  height: 1px;
+  background: var(--c);
+}
+
+/* Arkadaki büyük dikey yazılar. writing-mode yazıyı dikey çevirir, z-index ile kitapların arkasında kalır. */
+/* Yan yazılar dikeyde ortalanır; boyut ekrana göre küçülür, böylece tam ekranda kesilmez. */
+.bg-word {
+  writing-mode: vertical-rl;
+  font-weight: 800;
+  font-size: min(8.5vh,8vw);
+  line-height: 1.05;
+  z-index: 1;
+  color: rgba(233,197,138,.34);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  letter-spacing: .06em;
+  background: none;
+  text-shadow: 0 2px 12px #000a;
+}
+
+/* Kitapların altındaki yumuşak gölge; raf havada duruyormuş gibi görünmesin. */
+/* Koyu zeminde görünsün diye gölge güçlendirildi. */
+#floor {
+  left: 50%;
+  top: calc(var(--cy) + var(--H)*.47);
+  width: min(96vw,calc(var(--H)*3.6));
+  height: calc(var(--H)*.26);
+  transform: translateX(-50%);
+  background: radial-gradient(50% 50% at 50% 40%,rgba(0,0,0,.6),rgba(0,0,0,.25) 55%,transparent 72%);
+}
+
+/* 3B sahne. perspective derinlik hissini verir; touch-action: pan-y yatay kaydırmayı bize bırakır. */
+#shelf {
+  left: 0;
+  right: 0;
+  top: calc(var(--cy) - var(--H)/2 - 50px);
+  height: calc(var(--H) + 100px);
+  perspective: 1400px;
+  z-index: 10;
+  touch-action: pan-y;
+}
+
+/* Sahnenin orta noktası. preserve-3d, çocukların 3B konumunu korur. */
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+}
+
+/* Tek bir kitap (sırt + kapak). Konumunu JavaScript verir. */
+.t {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+/* Kitabın yüzlerinin ortak stili. backface-visibility arka yüzün görünmesini engeller. */
+.face {
+  position: absolute;
+  height: var(--H);
+  top: calc(var(--H)/-2);
+  backface-visibility: hidden;
+  border-radius: 2px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* Gölgeleme katmanı: JavaScript --s değerini değiştirerek uzaktaki kitapları koyulaştırır. */
+.face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: var(--s);
+}
+
+/* Kitap sırtı: öğeler üstten alta dizilir, iç gölgeler yuvarlak sırt hissi verir. */
+.sp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  box-shadow: inset 4px 0 6px #fff3,inset -5px 0 8px #0005;
+}
+
+/* Sırttaki kitap adı; dikey ve tek satır. */
+.sp b {
+  writing-mode: vertical-rl;
+  font: 600 calc(var(--H)*.052) Newsreader,serif;
+  white-space: nowrap;
+}
+
+/* Sırttaki yazar soyadı. */
+.sp small {
+  font-size: calc(var(--H)*.022);
+  writing-mode: vertical-rl;
+}
+
+/* Sırttaki küçük renkli nokta (süs). */
+.sp em {
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Kapak çizimi yüzün tamamını doldurur. */
+.face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Kitabın altındaki başlık alanı. pointer-events: none, tıklamaları engellemesin diye. */
+#cap {
+  left: 0;
+  right: 0;
+  top: calc(var(--cy) + var(--H)/2 + 3.6vh);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  z-index: 11;
+  pointer-events: none;
+}
+
+/* Maske: taşan kısım gizlenir, eski ve yeni yazı üst üste kayarak değişir. */
+.m {
+  display: grid;
+  overflow: hidden;
+  width: min(72vw,640px);
+}
+
+/* Eski ve yeni yazıyı aynı grid hücresine koyar. */
+.m span {
+  grid-area: 1/1;
+}
+
+/* Kitap adı; clamp ile ekrana göre büyür ama sınırlar içinde kalır. */
+#t {
+  font-weight: 600;
+  font-size: clamp(24px,3.2vw,44px);
+  color: var(--c);
+  line-height: 1.2;
+}
+
+/* Başlık altındaki kısa çizgi. */
+#cap i {
+  width: 18px;
+  height: 1px;
+  background: var(--c);
+}
+
+/* Tarayıcının varsayılan buton görünümü kaldırılır. */
+button {
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  color: var(--c);
+}
+
+/* Klavyeyle gezenler hangi öğede olduğunu görsün (erişilebilirlik). */
+:focus-visible {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
+}
+
+/* Sağ ve sol ok butonları; 44px rahat dokunma alanı. */
+.ar {
+  top: calc(var(--cy) + var(--H)/2 + 3.6vh);
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  z-index: 12;
+}
+
+/* Alttaki ay çizelgesi. */
+#line {
+  left: 36px;
+  right: 36px;
+  bottom: 64px;
+  height: 40px;
+  cursor: pointer;
+  z-index: 12;
+}
+
+/* Çizelgenin yatay çizgisi; ekstra HTML gerektirmez. */
+#line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  height: 1px;
+  background: var(--c);
+}
+
+/* Küçük işaret çizgileri. */
+#line u {
+  position: absolute;
+  top: 9px;
+  width: 1px;
+  height: 7px;
+  background: var(--c);
+  opacity: .4;
+  text-decoration: none;
+}
+
+/* Ayları gösteren uzun ve belirgin çizgiler. */
+#line u.M {
+  top: 6px;
+  height: 13px;
+  opacity: .8;
+}
+
+/* Ay adları; translateX(-50%) çizginin tam altına ortalar. */
+#line span {
+  position: absolute;
+  top: 24px;
+  font-size: 9.5px;
+  color: var(--c);
+  transform: translateX(-50%);
+}
+
+/* Seçili ayı gösteren nokta. */
+#dot {
+  position: absolute;
+  top: 8px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* Alt yazının konumu. */
+footer {
+  left: 36px;
+  right: 36px;
+  bottom: calc(24px + env(safe-area-inset-bottom,0px));
+}
+
+/* Detay sayfası: başta gizli, iki sütun (bilgi ve kapak), her şeyin üstünde. */
+/* Detay sayfasının sıcak kahve zemini. */
+#d {
+  inset: 0;
+  z-index: 60;
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 4vw;
+  padding: 100px 6vw 56px 7vw;
+  align-items: center;
+  background: radial-gradient(70% 70% at 70% 45%,#4a3020,var(--sheet));
+}
+
+/* Detay metinlerinin düzeni. */
+#info {
+  display: grid;
+  gap: 18px;
+  max-width: 520px;
+}
+
+/* Satırlar aşağıdan yükselirken taşan kısmı gizler. */
+#info>div {
+  overflow: hidden;
+}
+
+/* Detaydaki büyük başlık. */
+#info h1 {
+  font-weight: 600;
+  font-size: clamp(36px,5vw,76px);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  color: var(--c);
+}
+
+/* Tanıtım metni; 42ch satır uzunluğu rahat okunur. */
+#info p {
+  font: 400 17px/1.5 Newsreader,serif;
+  max-width: 42ch;
+}
+
+/* Sol üstteki kapat düğmesi. */
+#close {
+  position: absolute;
+  left: 36px;
+  top: calc(28px + env(safe-area-inset-top,0px));
+  border: 1px solid var(--ink);
+  padding: 6px 10px;
+  color: var(--ink);
+}
+
+/* Detaydaki büyük kapak; ekrandan taşmaz. */
+#poster {
+  height: min(72vh,100%);
+  max-width: 100%;
+  justify-self: center;
+}
+
+/* Kâğıt dokusu: küçük bir SVG gürültüsü tekrarlanır, tıklamaları engellemez. */
+/* Koyu temada doku daha hafif. */
+#grain {
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  opacity: .3;
+  mix-blend-mode: multiply;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .38 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Telefon ekranı: kitap küçültülür, sığmayan öğeler gizlenir, detay tek sütun olur. */
+@media(max-width:767px) {
+  :root {
+    --H: min(68vw,40svh);
+    --cy: 43%;
+  }
+
+  header {
+    height: 60px;
+    padding-inline: 16px;
+  }
+
+  header nav,header i,header .sub {
+    display: none;
+  }
+
+  .bg-word {
+    opacity: .7;
+  }
+
+  .ar {
+    top: auto;
+    bottom: 112px;
+  }
+
+  #line {
+    left: 16px;
+    right: 16px;
+    bottom: 54px;
+  }
+
+  #line span:nth-of-type(even) {
+    display: none;
+  }
+
+  footer {
+    left: 16px;
+    right: 16px;
+  }
+
+  #d {
+    grid-template-columns: 1fr;
+    align-content: start;
+    overflow: auto;
+    padding: 80px 24px 40px;
+  }
+
+  #poster {
+    order: -1;
+    height: 44svh;
+  }
+}
+
+/* 2027 öneri alanı: üst bardaki düğme. */
+.suggest-btn {
+  border: 1px solid var(--c);
+  padding: 8px 12px;
+  font-size: 10.5px;
+  letter-spacing: .14em;
+}
+
+/* Formun arkasını karartan katman; küçük ekranda kaydırılabilir. */
+.modal {
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+  background: rgba(10,5,2,.7);
+}
+
+/* Form kutusu: alanlar alt alta. */
+.modal form {
+  display: grid;
+  gap: 12px;
+  width: min(420px,100%);
+  padding: 24px;
+  background: var(--sheet);
+  border: 1px solid var(--c);
+  user-select: text;
+}
+
+/* Etiket ile giriş alanı alt alta dursun. */
+.modal label {
+  display: grid;
+  gap: 4px;
+}
+
+/* font-size 16px: iOS’ta odaklanınca sayfanın yakınlaşmasını önler. */
+.modal input,
+.modal textarea {
+  font: 16px "Inter Tight",sans-serif;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--muted);
+}
+
+/* Botları yakalayan gizli alan. */
+.modal .trap {
+  position: absolute;
+  left: -9999px;
+}
+
+/* Düğmeler iki uca yaslanır. */
+.modal form > div {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Ana eylem düğmesi dolgulu olur. */
+.modal .send {
+  background: var(--c);
+  color: var(--paper);
+  padding: 10px 16px;
+}
